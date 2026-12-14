@@ -1,7 +1,7 @@
 /* Presença GPS — configure as credenciais públicas do seu projeto Supabase abaixo.
    Use somente a chave anon/publishable. Nunca coloque service_role no navegador. */
-const SUPABASE_URL = "COLE_A_URL_DO_SUPABASE";
-const SUPABASE_ANON_KEY = "COLE_A_CHAVE_ANON_PUBLICA";
+const SUPABASE_URL = "https://ulwcqpyddxihkjrzvmiw.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_rVdxIvTAH5fxVpcnAUUkjw_BtPYwEMP";
 const RADIUS_DEFAULT = 1000;
 
 const $ = (id) => document.getElementById(id);
