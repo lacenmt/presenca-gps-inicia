@@ -122,6 +122,9 @@ function getDeviceInfo() {
 
 /* MOSTRAR EVENTO ATIVO */
 
+
+/* MOSTRAR EVENTO ATIVO */
+
 async function loadPublicEvents() {
   if (!db) {
     message("participantMessage", "Sistema não conectado ao Supabase.", "error");
@@ -149,33 +152,24 @@ async function loadPublicEvents() {
 
   if (data.length > 1) {
     activeEvent = null;
-    message("participantMessage", "Há mais de um evento ativo. O administrador precisa deixar apenas um ativo.", "error");
+    message("participantMessage", "Há mais de um evento ativo.", "error");
     return;
   }
 
   activeEvent = data[0];
 
-  // Exibe o evento automaticamente, sem seletor.
-  let label = $("activeEventLabel");
+  const label = $("activeEventLabel");
+  const form = $("attendanceForm");
+  const firstField = $("fullName");
 
-  if (!label) {
-    label = document.createElement("div");
-    label.id = "activeEventLabel";
-    label.className = "active-event-label";
-
-    const form = $("attendanceForm");
-    const firstField = $("fullName");
-
-    if (form && firstField) {
-      form.insertBefore(label, firstField);
-    }
-  }
-
-  if (label) {
+  if (label && form && firstField) {
+    // Garante que o evento fique antes do campo Nome completo.
+    form.insertBefore(label, firstField);
     label.innerHTML = "<strong>Evento:</strong> " + escapeHtml(activeEvent.name);
     label.style.display = "block";
   }
 }
+
 
 /* REGISTRAR PRESENÇA */
 
