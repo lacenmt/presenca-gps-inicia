@@ -1,26 +1,24 @@
 
-/* PRESENÇA GPS — PÁGINA DOS PARTICIPANTES */
+/* PRESENÇA GPS — PARTICIPANTES */
 
 const SUPABASE_URL = "https://ulwcqpyddxihkjrzvmiw.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_rVdxIvTAH5fxVpcnAUUkjw_BtPYwEMP";
 
 const RADIUS_DEFAULT = 1000;
 
-const $ = (id) => document.getElementById(id);
+const $ = id => document.getElementById(id);
 
-const configured =
-  SUPABASE_URL.startsWith("https://") &&
-  !SUPABASE_ANON_KEY.startsWith("COLE_");
-
-const db = configured
-  ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
-  : null;
+const db = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_ANON_KEY
+);
 
 let activeEvent = null;
 
 function message(id, text, type = "") {
   const el = $(id);
   if (!el) return;
+
   el.textContent = text;
   el.className = "message " + type;
 }
@@ -34,6 +32,55 @@ function escapeHtml(s) {
     "'": "&#39;"
   }[c]));
 }
+
+/* CPF: MÁSCARA E VALIDAÇÃO */
+
+function formatCPF(value) {
+  return value
+    .replace(/\D/g, "")
+    .slice(0, 11)
+    .replace(/(\d{3})(\d)/, "$1.$2")
+    .replace(/(\d{3})(\d)/, "$1.$2")
+    .replace(/(\d{3})(\d{1,2})$/, "$1-$2");
+}
+
+function validCPF(value) {
+  const cpf = value.replace(/\D/g, "");
+
+  if (cpf.length !== 11 || /^(\d)\1{10}$/.test(cpf)) {
+    return false;
+  }
+
+  let sum = 0;
+
+  for (let i = 0; i < 9; i++) {
+    sum += Number(cpf[i]) * (10 - i);
+  }
+
+  let digit = (sum * 10) % 11;
+  if (digit === 10) digit = 0;
+
+  if (digit !== Number(cpf[9])) return false;
+
+  sum = 0;
+
+  for (let i = 0; i < 10; i++) {
+    sum += Number(cpf[i]) * (11 - i);
+  }
+
+  digit = (sum * 10) % 11;
+  if (digit === 10) digit = 0;
+
+  return digit === Number(cpf[10]);
+}
+
+if ($("cpf")) {
+  $("cpf").addEventListener("input", e => {
+    e.target.value = formatCPF(e.target.value);
+  });
+}
+
+/* IDENTIFICAÇÃO DO DISPOSITIVO */
 
 function getDeviceInfo() {
   const ua = navigator.userAgent || "";
@@ -50,7 +97,6 @@ function getDeviceInfo() {
     platform = "iPadOS";
   } else if (/Android/i.test(ua)) {
     platform = "Android";
-
     const match = ua.match(/;\s*([^;)]+)\s+Build\//i);
     device = match ? match[1].trim() : "Android - modelo não identificado";
   } else if (/Windows/i.test(ua)) {
@@ -62,9 +108,9 @@ function getDeviceInfo() {
   }
 
   if (/Edg\//i.test(ua)) browser = "Microsoft Edge";
-  else if (/Chrome\//i.test(ua) && !/Edg\//i.test(ua)) browser = "Google Chrome";
+  else if (/Chrome\//i.test(ua)) browser = "Google Chrome";
   else if (/Firefox\//i.test(ua)) browser = "Mozilla Firefox";
-  else if (/Safari\//i.test(ua) && !/Chrome\//i.test(ua)) browser = "Safari";
+  else if (/Safari\//i.test(ua)) browser = "Safari";
 
   return {
     device,
@@ -74,18 +120,13 @@ function getDeviceInfo() {
   };
 }
 
-
-/* MOSTRAR EVENTO AUTOMATICAMENTE */
+/* MOSTRAR EVENTO ATIVO */
 
 async function loadPublicEvents() {
-  const select = $("eventSelect");
-
   if (!db) {
-    message("participantMessage", "Não foi possível conectar ao Supabase.", "error");
+    message("participantMessage", "Sistema não conectado ao Supabase.", "error");
     return;
   }
-
-  message("participantMessage", "Carregando evento...");
 
   const { data, error } = await db
     .from("events")
@@ -102,7 +143,7 @@ async function loadPublicEvents() {
 
   if (!data || data.length === 0) {
     activeEvent = null;
-    message("participantMessage", "Não existe nenhum evento ativo no momento.", "error");
+    message("participantMessage", "Não existe evento ativo no momento.", "error");
     return;
   }
 
@@ -114,29 +155,29 @@ async function loadPublicEvents() {
 
   activeEvent = data[0];
 
-  // Esconde a seleção de evento, mantendo o elemento para compatibilidade.
-  if (select) {
-    select.value = activeEvent.id;
-    select.style.display = "none";
+  // Exibe o evento automaticamente, sem seletor.
+  let label = $("activeEventLabel");
 
-    let eventLabel = $("activeEventLabel");
+  if (!label) {
+    label = document.createElement("div");
+    label.id = "activeEventLabel";
+    label.className = "active-event-label";
 
-    if (!eventLabel) {
-      eventLabel = document.createElement("div");
-      eventLabel.id = "activeEventLabel";
-      eventLabel.className = "active-event-label";
-      select.parentNode.insertBefore(eventLabel, select);
+    const form = $("attendanceForm");
+    const firstField = $("fullName");
+
+    if (form && firstField) {
+      form.insertBefore(label, firstField);
     }
-
-    eventLabel.innerHTML =
-      "<strong>Evento:</strong> " + escapeHtml(activeEvent.name);
-    eventLabel.style.display = "block";
   }
 
-  message("participantMessage", "");
+  if (label) {
+    label.innerHTML = "<strong>Evento:</strong> " + escapeHtml(activeEvent.name);
+    label.style.display = "block";
+  }
 }
 
-/* REGISTRO DE PRESENÇA */
+/* REGISTRAR PRESENÇA */
 
 if ($("attendanceForm")) {
   $("attendanceForm").addEventListener("submit", async e => {
@@ -144,23 +185,22 @@ if ($("attendanceForm")) {
 
     message("participantMessage", "");
 
-    if (!db) {
-      message("participantMessage", "Sistema não conectado ao Supabase.", "error");
-      return;
-    }
-
-    // Busca novamente para garantir que o evento continua ativo.
-    await loadPublicEvents();
-
     if (!activeEvent) {
-      return;
+      await loadPublicEvents();
+      if (!activeEvent) return;
     }
 
-    const eventId = activeEvent.id;
     const name = $("fullName").value.trim();
+    const cpf = $("cpf").value.replace(/\D/g, "");
 
     if (name.length < 5) {
       message("participantMessage", "Informe seu nome completo.", "error");
+      return;
+    }
+
+    if (!validCPF(cpf)) {
+      message("participantMessage", "CPF inválido. Confira os números digitados.", "error");
+      $("cpf").focus();
       return;
     }
 
@@ -169,68 +209,86 @@ if ($("attendanceForm")) {
       return;
     }
 
-    $("submitAttendance").disabled = true;
+    const button = $("submitAttendance");
+
+    button.disabled = true;
+    button.textContent = "Registrando presença...";
     $("locationStatus").textContent = "Obtendo localização...";
 
     navigator.geolocation.getCurrentPosition(
       async pos => {
-        const { latitude, longitude, accuracy } = pos.coords;
+        try {
+          const { latitude, longitude, accuracy } = pos.coords;
 
-        $("locationStatus").textContent =
-          `Localização obtida (precisão aproximada de ${Math.round(accuracy)} m).`;
+          $("locationStatus").textContent =
+            `Localização obtida. Precisão aproximada: ${Math.round(accuracy)} m.`;
 
-        const { data, error } = await db.rpc("register_attendance", {
-          p_event_id: eventId,
-          p_full_name: name,
-          p_latitude: latitude,
-          p_longitude: longitude,
-          p_accuracy_m: accuracy
-        });
+          // Confirma que ainda existe somente um evento ativo.
+          await loadPublicEvents();
 
-        $("submitAttendance").disabled = false;
+          if (!activeEvent) return;
 
-        if (error) {
-          message("participantMessage", "Não foi possível registrar: " + error.message, "error");
-          return;
+          const eventId = activeEvent.id;
+
+          const { data, error } = await db.rpc("register_attendance", {
+            p_event_id: eventId,
+            p_full_name: name,
+            p_cpf: cpf,
+            p_latitude: latitude,
+            p_longitude: longitude,
+            p_accuracy_m: accuracy
+          });
+
+          if (error) {
+            message("participantMessage", "Não foi possível registrar: " + error.message, "error");
+            return;
+          }
+
+          if (!data?.ok) {
+            message("participantMessage", data?.message || "Presença não autorizada.", "error");
+            return;
+          }
+
+          // Registra os dados técnicos do aparelho.
+          const device = getDeviceInfo();
+
+          const { error: deviceError } = await db.rpc("register_device_info", {
+            p_event_id: eventId,
+            p_full_name: name,
+            p_device_label: device.device,
+            p_platform: device.platform,
+            p_browser: device.browser,
+            p_user_agent: device.userAgent
+          });
+
+          if (deviceError) {
+            console.error("Erro ao registrar dispositivo:", deviceError);
+          }
+
+          // Confirmação visível.
+          message(
+            "participantMessage",
+            "PRESENÇA REGISTRADA COM SUCESSO! Obrigado, " + name + ".",
+            "success"
+          );
+
+          $("attendanceForm").reset();
+
+          $("locationStatus").textContent =
+            "Sua localização será solicitada ao confirmar.";
+
+        } catch (err) {
+          console.error(err);
+          message("participantMessage", "Ocorreu um erro inesperado. Tente novamente.", "error");
+        } finally {
+          button.disabled = false;
+          button.textContent = "Obter localização e registrar presença";
         }
-
-        if (!data?.ok) {
-          message("participantMessage", data?.message || "Presença não autorizada.", "error");
-          return;
-        }
-
-
-const device = getDeviceInfo();
-
-const { error: deviceError } = await db.rpc("register_device_info", {
-  p_event_id: eventId,
-  p_full_name: name,
-  p_device_label: device.device,
-  p_platform: device.platform,
-  p_browser: device.browser,
-  p_user_agent: device.userAgent
-});
-
-if (deviceError) {
-  console.error("Erro ao registrar dispositivo:", deviceError);
-}
-
-        
-        message(
-          "participantMessage",
-          `Presença confirmada! Distância do local: ${Math.round(data.distance_m)} metros.`,
-          "success"
-        );
-
-        $("attendanceForm").reset();
-        $("locationStatus").textContent =
-          "Sua localização será solicitada ao confirmar.";
-
-        await loadPublicEvents();
       },
 
       err => {
-        $("submitAttendance").disabled = false;
+        button.disabled = false;
+        button.textContent = "Obter localização e registrar presença";
 
         const msg = err.code === 1
           ? "Você precisa permitir o acesso à localização para registrar presença."
