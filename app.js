@@ -4,8 +4,6 @@
 const SUPABASE_URL = "https://ulwcqpyddxihkjrzvmiw.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_rVdxIvTAH5fxVpcnAUUkjw_BtPYwEMP";
 
-const RADIUS_DEFAULT = 1000;
-
 const $ = id => document.getElementById(id);
 
 const db = window.supabase.createClient(
@@ -122,15 +120,7 @@ function getDeviceInfo() {
 
 /* MOSTRAR EVENTO ATIVO */
 
-
-/* MOSTRAR EVENTO ATIVO */
-
 async function loadPublicEvents() {
-  if (!db) {
-    message("participantMessage", "Sistema não conectado ao Supabase.", "error");
-    return;
-  }
-
   const { data, error } = await db
     .from("events")
     .select("id,name,event_date,radius_m")
@@ -152,24 +142,19 @@ async function loadPublicEvents() {
 
   if (data.length > 1) {
     activeEvent = null;
-    message("participantMessage", "Há mais de um evento ativo.", "error");
+    message("participantMessage", "Há mais de um evento ativo. O administrador precisa deixar apenas um ativo.", "error");
     return;
   }
 
   activeEvent = data[0];
 
   const label = $("activeEventLabel");
-const form = $("attendanceForm");
-const firstField = $("fullName");
 
-if (label && form && firstField) {
-  // Posiciona o evento antes do campo Nome completo.
-  form.insertBefore(label, firstField.parentElement);
-
-  label.innerHTML = "<strong>Evento:</strong> " + escapeHtml(activeEvent.name);
-  label.style.display = "block";
+  if (label) {
+    label.innerHTML = "<strong>Evento:</strong> " + escapeHtml(activeEvent.name);
+    label.style.display = "block";
+  }
 }
-
 
 /* REGISTRAR PRESENÇA */
 
@@ -180,7 +165,8 @@ if ($("attendanceForm")) {
     message("participantMessage", "");
 
     if (!activeEvent) {
-      
+      message("participantMessage", "Não há evento ativo para registrar presença.", "error");
+      await loadPublicEvents();
       if (!activeEvent) return;
     }
 
@@ -217,7 +203,7 @@ if ($("attendanceForm")) {
           $("locationStatus").textContent =
             `Localização obtida. Precisão aproximada: ${Math.round(accuracy)} m.`;
 
-          // Confirma que ainda existe somente um evento ativo.
+          // Confirma novamente o evento ativo.
           await loadPublicEvents();
 
           if (!activeEvent) return;
@@ -244,31 +230,27 @@ if ($("attendanceForm")) {
           }
 
           // Confirmação com o período registrado.
-message(
-  "participantMessage",
-  `PRESENÇA REGISTRADA COM SUCESSO!
-Obrigado, ${name}!
-Período: ${data.period?.toUpperCase() || "NÃO IDENTIFICADO"}.
-Distância do local: ${Math.round(data.distance_m)} metros.`,
-  "success"
-);
+          message(
+            "participantMessage",
+            `PRESENÇA REGISTRADA COM SUCESSO! Obrigado, ${name}! Período: ${data.period?.toUpperCase() || "NÃO IDENTIFICADO"}. Distância do local: ${Math.round(data.distance_m)} metros.`,
+            "success"
+          );
 
-// Registra os dados do aparelho em segundo plano.
-const device = getDeviceInfo();
+          // Registra os dados do aparelho em segundo plano.
+          const device = getDeviceInfo();
 
-db.rpc("register_device_info", {
-  p_event_id: eventId,
-  p_full_name: name,
-  p_device_label: device.device,
-  p_platform: device.platform,
-  p_browser: device.browser,
-  p_user_agent: device.userAgent
-}).then(({ error }) => {
-  if (error) {
-    console.error("Erro ao registrar dispositivo:", error);
-  }
-});
-         
+          db.rpc("register_device_info", {
+            p_event_id: eventId,
+            p_full_name: name,
+            p_device_label: device.device,
+            p_platform: device.platform,
+            p_browser: device.browser,
+            p_user_agent: device.userAgent
+          }).then(({ error }) => {
+            if (error) {
+              console.error("Erro ao registrar dispositivo:", error);
+            }
+          });
 
           $("attendanceForm").reset();
 
