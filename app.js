@@ -250,20 +250,28 @@ if ($("attendanceForm")) {
           }
 
           // Registra os dados técnicos do aparelho.
-          const device = getDeviceInfo();
+          // Mostra a confirmação imediatamente.
+message(
+  "participantMessage",
+  `Presença registrada com sucesso! Distância do local: ${Math.round(data.distance_m)} metros.`,
+  "success"
+);
 
-          const { error: deviceError } = await db.rpc("register_device_info", {
-            p_event_id: eventId,
-            p_full_name: name,
-            p_device_label: device.device,
-            p_platform: device.platform,
-            p_browser: device.browser,
-            p_user_agent: device.userAgent
-          });
+// Registra os dados do aparelho em segundo plano.
+const device = getDeviceInfo();
 
-          if (deviceError) {
-            console.error("Erro ao registrar dispositivo:", deviceError);
-          }
+db.rpc("register_device_info", {
+  p_event_id: eventId,
+  p_full_name: name,
+  p_device_label: device.device,
+  p_platform: device.platform,
+  p_browser: device.browser,
+  p_user_agent: device.userAgent
+}).then(({ error }) => {
+  if (error) {
+    console.error("Erro ao registrar dispositivo:", error);
+  }
+});
 
           // Confirmação visível.
           message(
