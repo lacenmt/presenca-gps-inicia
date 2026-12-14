@@ -244,10 +244,10 @@ if ($("attendanceForm")) {
           }
 
           // Registra os dados técnicos do aparelho.
-          // Mostra a confirmação imediatamente.
+         // Confirmação visível.
 message(
   "participantMessage",
-  `Presença registrada com sucesso! Distância do local: ${Math.round(data.distance_m)} metros.`,
+  "PRESENÇA REGISTRADA COM SUCESSO! Obrigado, " + name + ".",
   "success"
 );
 
