@@ -35,6 +35,46 @@ function escapeHtml(s) {
   }[c]));
 }
 
+function getDeviceInfo() {
+  const ua = navigator.userAgent || "";
+
+  let device = "Dispositivo não identificado";
+  let platform = "Não identificado";
+  let browser = "Não identificado";
+
+  if (/iPhone/i.test(ua)) {
+    device = "iPhone";
+    platform = "iOS";
+  } else if (/iPad/i.test(ua)) {
+    device = "iPad";
+    platform = "iPadOS";
+  } else if (/Android/i.test(ua)) {
+    platform = "Android";
+
+    const match = ua.match(/;\s*([^;)]+)\s+Build\//i);
+    device = match ? match[1].trim() : "Android - modelo não identificado";
+  } else if (/Windows/i.test(ua)) {
+    platform = "Windows";
+    device = "Computador Windows";
+  } else if (/Macintosh|Mac OS X/i.test(ua)) {
+    platform = "macOS";
+    device = "Computador Apple";
+  }
+
+  if (/Edg\//i.test(ua)) browser = "Microsoft Edge";
+  else if (/Chrome\//i.test(ua) && !/Edg\//i.test(ua)) browser = "Google Chrome";
+  else if (/Firefox\//i.test(ua)) browser = "Mozilla Firefox";
+  else if (/Safari\//i.test(ua) && !/Chrome\//i.test(ua)) browser = "Safari";
+
+  return {
+    device,
+    platform,
+    browser,
+    userAgent: ua
+  };
+}
+
+
 /* MOSTRAR EVENTO AUTOMATICAMENTE */
 
 async function loadPublicEvents() {
