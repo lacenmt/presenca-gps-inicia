@@ -243,11 +243,13 @@ if ($("attendanceForm")) {
             return;
           }
 
-          // Registra os dados técnicos do aparelho.
-         // Confirmação visível.
+          // Confirmação com o período registrado.
 message(
   "participantMessage",
-  "PRESENÇA REGISTRADA COM SUCESSO! Obrigado, " + name + ".",
+  `PRESENÇA REGISTRADA COM SUCESSO!
+Obrigado, ${name}!
+Período: ${data.period?.toUpperCase() || "NÃO IDENTIFICADO"}.
+Distância do local: ${Math.round(data.distance_m)} metros.`,
   "success"
 );
 
@@ -266,13 +268,7 @@ db.rpc("register_device_info", {
     console.error("Erro ao registrar dispositivo:", error);
   }
 });
-
-          // Confirmação visível.
-          message(
-            "participantMessage",
-            "PRESENÇA REGISTRADA COM SUCESSO! Obrigado, " + name + ".",
-            "success"
-          );
+         
 
           $("attendanceForm").reset();
 
