@@ -159,15 +159,15 @@ async function loadPublicEvents() {
   activeEvent = data[0];
 
   const label = $("activeEventLabel");
-  const form = $("attendanceForm");
-  const firstField = $("fullName");
+const form = $("attendanceForm");
+const firstField = $("fullName");
 
-  if (label && form && firstField) {
-    // Garante que o evento fique antes do campo Nome completo.
-    form.insertBefore(label, firstField);
-    label.innerHTML = "<strong>Evento:</strong> " + escapeHtml(activeEvent.name);
-    label.style.display = "block";
-  }
+if (label && form && firstField) {
+  // Posiciona o evento antes do campo Nome completo.
+  form.insertBefore(label, firstField.parentElement);
+
+  label.innerHTML = "<strong>Evento:</strong> " + escapeHtml(activeEvent.name);
+  label.style.display = "block";
 }
 
 
