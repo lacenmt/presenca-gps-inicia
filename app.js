@@ -186,7 +186,7 @@ if ($("attendanceForm")) {
     message("participantMessage", "");
 
     if (!activeEvent) {
-      await loadPublicEvents();
+      
       if (!activeEvent) return;
     }
 
