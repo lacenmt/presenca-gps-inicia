@@ -199,6 +199,23 @@ if ($("attendanceForm")) {
           return;
         }
 
+
+const device = getDeviceInfo();
+
+const { error: deviceError } = await db.rpc("register_device_info", {
+  p_event_id: eventId,
+  p_full_name: name,
+  p_device_label: device.device,
+  p_platform: device.platform,
+  p_browser: device.browser,
+  p_user_agent: device.userAgent
+});
+
+if (deviceError) {
+  console.error("Erro ao registrar dispositivo:", deviceError);
+}
+
+        
         message(
           "participantMessage",
           `Presença confirmada! Distância do local: ${Math.round(data.distance_m)} metros.`,
