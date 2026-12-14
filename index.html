@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#123c35">
+  <title>Presença GPS</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark">PG</span><div><strong>Presença GPS</strong><small>Registro de presença com validação geográfica</small></div></div>
+    <button id="adminToggle" class="button button-outline">Área administrativa</button>
+  </header>
+
+  <main class="container">
+    <section id="participantView" class="panel">
+      <div class="eyebrow">REGISTRO DE PRESENÇA</div>
+      <h1>Confirme sua presença</h1>
+      <p class="muted">Informe seu nome e autorize o acesso à localização do dispositivo. O registro será aceito somente dentro do raio permitido pelo administrador.</p>
+      <form id="attendanceForm">
+        <label for="eventSelect">Evento</label>
+        <select id="eventSelect" required><option value="">Carregando eventos...</option></select>
+        <label for="fullName">Nome completo</label>
+        <input id="fullName" autocomplete="name" minlength="5" maxlength="160" placeholder="Digite seu nome completo" required>
+        <div class="location-box">
+          <div class="location-icon">⌖</div>
+          <div><strong>Localização necessária</strong><p id="locationStatus" class="muted small">Sua localização será solicitada ao confirmar.</p></div>
+        </div>
+        <button class="button button-primary full" id="submitAttendance" type="submit">Obter localização e registrar presença</button>
+      </form>
+      <div id="participantMessage" class="message" role="status"></div>
+      <p class="fineprint">Ao continuar, você autoriza o uso da localização para validar sua presença neste evento. Os dados serão tratados para essa finalidade, conforme o aviso de privacidade da organização.</p>
+    </section>
+
+    <section id="adminView" class="panel hidden">
+      <div class="admin-heading"><div><div class="eyebrow">GESTÃO</div><h1>Painel administrativo</h1></div><button id="logoutButton" class="button button-outline hidden">Sair</button></div>
+      <div id="loginPanel">
+        <p class="muted">Entre com uma conta administrativa previamente cadastrada no Supabase.</p>
+        <form id="loginForm" class="login-form">
+          <label for="email">E-mail</label><input id="email" type="email" autocomplete="username" required>
+          <label for="password">Senha</label><input id="password" type="password" autocomplete="current-password" required>
+          <button class="button button-primary full">Entrar</button>
+        </form>
+      </div>
+      <div id="adminPanel" class="hidden">
+        <div class="stats"><div class="stat"><strong id="eventCount">0</strong><span>Eventos</span></div><div class="stat"><strong id="attendanceCount">0</strong><span>Presenças no evento</span></div></div>
+        <h2>Criar evento</h2>
+        <form id="eventForm">
+          <label for="eventName">Nome do evento</label><input id="eventName" maxlength="160" placeholder="Ex.: Capacitação LACEN" required>
+          <div class="two-cols"><div><label for="eventDate">Data</label><input id="eventDate" type="date" required></div><div><label for="eventRadius">Raio permitido</label><input id="eventRadius" type="number" value="1000" min="50" max="5000" required></div></div>
+          <label>Marque o local do evento no mapa</label>
+          <p class="muted small">Clique no mapa para posicionar o marcador. O círculo representa o raio de autorização.</p>
+          <div id="map"></div>
+          <div class="coords"><span>Latitude: <b id="latValue">não definida</b></span><span>Longitude: <b id="lngValue">não definida</b></span></div>
+          <button class="button button-primary full" type="submit">Criar evento</button>
+        </form>
+        <h2>Eventos cadastrados</h2>
+        <div id="eventsList" class="events-list"></div>
+        <div id="attendanceSection" class="hidden">
+          <div class="section-heading"><h2>Participantes</h2><button id="exportButton" class="button button-outline">Exportar Excel</button></div>
+          <p id="selectedEventLabel" class="muted small"></p>
+          <div class="table-wrap"><table><thead><tr><th>Nome</th><th>Data/hora</th><th>Distância</th><th>Latitude</th><th>Longitude</th><th>Precisão</th></tr></thead><tbody id="attendanceRows"></tbody></table></div>
+        </div>
+      </div>
+      <div id="adminMessage" class="message" role="status"></div>
+    </section>
+  </main>
+  <footer>Presença GPS · Projeto independente</footer>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
