@@ -1,51 +1,46 @@
 
-/* PRESENÇA GPS — PARTICIPANTES */
+/* PRESENÇA GPS — PÁGINA DOS PARTICIPANTES */
 
 const SUPABASE_URL = "https://ulwcqpyddxihkjrzvmiw.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_rVdxIvTAH5fxVpcnAUUkjw_BtPYwEMP";
-
-const $ = id => document.getElementById(id);
+const RADIUS_DEFAULT = 1000;
 
 const db = window.supabase.createClient(
   SUPABASE_URL,
   SUPABASE_ANON_KEY
 );
 
-let activeEvent = null;
+const $ = id => document.getElementById(id);
 
-function message(id, text, type = "") {
-  const el = $(id);
-  if (!el) return;
+/* MENSAGENS */
 
-  el.textContent = text;
-  el.className = "message " + type;
+function showMessage(text, type = "") {
+  const el =
+    $("message") ||
+    $("formMessage") ||
+    $("attendanceMessage");
+
+  if (el) {
+    el.textContent = text;
+    el.className = "message " + type;
+  } else {
+    alert(text);
+  }
 }
 
-function escapeHtml(s) {
-  return String(s).replace(/[&<>"']/g, c => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#39;"
-  }[c]));
-}
+/* CPF */
 
-/* CPF: MÁSCARA E VALIDAÇÃO */
-
-function formatCPF(value) {
-  return value
-    .replace(/\D/g, "")
-    .slice(0, 11)
-    .replace(/(\d{3})(\d)/, "$1.$2")
-    .replace(/(\d{3})(\d)/, "$1.$2")
-    .replace(/(\d{3})(\d{1,2})$/, "$1-$2");
+function onlyDigits(value) {
+  return String(value || "").replace(/\D/g, "");
 }
 
 function validCPF(value) {
-  const cpf = value.replace(/\D/g, "");
+  const cpf = onlyDigits(value);
 
-  if (cpf.length !== 11 || /^(\d)\1{10}$/.test(cpf)) {
+  if (
+    cpf.length !== 11 ||
+    /^(\d)\1{10}$/.test(cpf)
+  ) {
     return false;
   }
 
@@ -56,6 +51,7 @@ function validCPF(value) {
   }
 
   let digit = (sum * 10) % 11;
+
   if (digit === 10) digit = 0;
 
   if (digit !== Number(cpf[9])) return false;
@@ -67,223 +63,307 @@ function validCPF(value) {
   }
 
   digit = (sum * 10) % 11;
+
   if (digit === 10) digit = 0;
 
   return digit === Number(cpf[10]);
 }
 
-if ($("cpf")) {
-  $("cpf").addEventListener("input", e => {
-    e.target.value = formatCPF(e.target.value);
-  });
-}
+/* IDENTIFICAÇÃO DO APARELHO */
 
-/* IDENTIFICAÇÃO DO DISPOSITIVO */
+function getDeviceId() {
+  const key = "presenca_gps_device_id_v1";
 
-function getDeviceInfo() {
-  const ua = navigator.userAgent || "";
+  let id = localStorage.getItem(key);
 
-  let device = "Dispositivo não identificado";
-  let platform = "Não identificado";
-  let browser = "Não identificado";
+  if (!id) {
+    id = (
+      crypto?.randomUUID
+        ? crypto.randomUUID()
+        : "dev-" +
+          Date.now() +
+          "-" +
+          Math.random().toString(36).slice(2)
+    );
 
-  if (/iPhone/i.test(ua)) {
-    device = "iPhone";
-    platform = "iOS";
-  } else if (/iPad/i.test(ua)) {
-    device = "iPad";
-    platform = "iPadOS";
-  } else if (/Android/i.test(ua)) {
-    platform = "Android";
-    const match = ua.match(/;\s*([^;)]+)\s+Build\//i);
-    device = match ? match[1].trim() : "Android - modelo não identificado";
-  } else if (/Windows/i.test(ua)) {
-    platform = "Windows";
-    device = "Computador Windows";
-  } else if (/Macintosh|Mac OS X/i.test(ua)) {
-    platform = "macOS";
-    device = "Computador Apple";
+    localStorage.setItem(key, id);
   }
 
-  if (/Edg\//i.test(ua)) browser = "Microsoft Edge";
-  else if (/Chrome\//i.test(ua)) browser = "Google Chrome";
-  else if (/Firefox\//i.test(ua)) browser = "Mozilla Firefox";
-  else if (/Safari\//i.test(ua)) browser = "Safari";
+  return id;
+}
 
+/* INFORMAÇÕES DO DISPOSITIVO */
+
+function getDeviceInfo() {
   return {
-    device,
-    platform,
-    browser,
-    userAgent: ua
+    user_agent: navigator.userAgent,
+    platform:
+      navigator.userAgentData?.platform ||
+      navigator.platform ||
+      "",
+    language: navigator.language || "",
+    screen_width: screen.width,
+    screen_height: screen.height
   };
 }
 
-/* MOSTRAR EVENTO ATIVO */
+async function registerDeviceInfo(eventId) {
+  try {
+    await db.rpc("register_device_info", {
+      p_event_id: eventId,
+      ...getDeviceInfo()
+    });
+  } catch (error) {
+    console.warn(
+      "Informação do aparelho não registrada",
+      error
+    );
+  }
+}
+
+/* CARREGAR EVENTO ATIVO */
 
 async function loadPublicEvents() {
+  const label = $("activeEventLabel");
+
+  if (label) {
+    label.textContent = "Carregando evento...";
+  }
+
   const { data, error } = await db
     .from("events")
     .select("id,name,event_date,radius_m")
     .eq("active", true)
-    .order("event_date", { ascending: false })
+    .order("created_at", { ascending: false })
     .limit(2);
 
   if (error) {
-    activeEvent = null;
-    message("participantMessage", "Erro ao carregar evento: " + error.message, "error");
-    return;
+    if (label) {
+      label.textContent =
+        "Não foi possível carregar o evento.";
+    }
+
+    showMessage(
+      "Erro ao carregar evento: " + error.message,
+      "error"
+    );
+
+    return null;
   }
 
   if (!data || data.length === 0) {
-    activeEvent = null;
-    message("participantMessage", "Não existe evento ativo no momento.", "error");
-    return;
+    if (label) {
+      label.textContent =
+        "Nenhum evento ativo no momento.";
+    }
+
+    return null;
   }
 
   if (data.length > 1) {
-    activeEvent = null;
-    message("participantMessage", "Há mais de um evento ativo. O administrador precisa deixar apenas um ativo.", "error");
-    return;
+    if (label) {
+      label.textContent =
+        "Há mais de um evento ativo. Entre em contato com a organização.";
+    }
+
+    return null;
   }
 
-  activeEvent = data[0];
+  const event = data[0];
 
-  const label = $("activeEventLabel");
+  window.activeAttendanceEvent = event;
 
   if (label) {
-    label.innerHTML = "<strong>Evento:</strong> " + escapeHtml(activeEvent.name);
-    label.style.display = "block";
+    label.textContent =
+      `${event.name} · ` +
+      new Date(
+        event.event_date + "T12:00:00"
+      ).toLocaleDateString("pt-BR");
   }
+
+  return event;
 }
 
-/* REGISTRAR PRESENÇA */
+/* LOCALIZAÇÃO GPS */
 
-if ($("attendanceForm")) {
-  $("attendanceForm").addEventListener("submit", async e => {
-    e.preventDefault();
-
-    message("participantMessage", "");
-
-    if (!activeEvent) {
-      message("participantMessage", "Não há evento ativo para registrar presença.", "error");
-      await loadPublicEvents();
-      if (!activeEvent) return;
-    }
-
-    const name = $("fullName").value.trim();
-    const cpf = $("cpf").value.replace(/\D/g, "");
-
-    if (name.length < 5) {
-      message("participantMessage", "Informe seu nome completo.", "error");
-      return;
-    }
-
-    if (!validCPF(cpf)) {
-      message("participantMessage", "CPF inválido. Confira os números digitados.", "error");
-      $("cpf").focus();
-      return;
-    }
-
+function getPosition() {
+  return new Promise((resolve, reject) => {
     if (!navigator.geolocation) {
-      message("participantMessage", "Este navegador não oferece geolocalização.", "error");
+      reject(
+        new Error(
+          "Este dispositivo não oferece localização."
+        )
+      );
+
       return;
     }
-
-    const button = $("submitAttendance");
-
-    button.disabled = true;
-    button.textContent = "Registrando presença...";
-    $("locationStatus").textContent = "Obtendo localização...";
 
     navigator.geolocation.getCurrentPosition(
-      async pos => {
-        try {
-          const { latitude, longitude, accuracy } = pos.coords;
-
-          $("locationStatus").textContent =
-            `Localização obtida. Precisão aproximada: ${Math.round(accuracy)} m.`;
-
-          // Confirma novamente o evento ativo.
-          await loadPublicEvents();
-
-          if (!activeEvent) return;
-
-          const eventId = activeEvent.id;
-
-          const { data, error } = await db.rpc("register_attendance", {
-            p_event_id: eventId,
-            p_full_name: name,
-            p_cpf: cpf,
-            p_latitude: latitude,
-            p_longitude: longitude,
-            p_accuracy_m: accuracy
-          });
-
-          if (error) {
-            message("participantMessage", "Não foi possível registrar: " + error.message, "error");
-            return;
-          }
-
-          if (!data?.ok) {
-            message("participantMessage", data?.message || "Presença não autorizada.", "error");
-            return;
-          }
-
-          // Confirmação com o período registrado.
-          message(
-            "participantMessage",
-            `PRESENÇA REGISTRADA COM SUCESSO! Obrigado, ${name}! Período: ${data.period?.toUpperCase() || "NÃO IDENTIFICADO"}. Distância do local: ${Math.round(data.distance_m)} metros.`,
-            "success"
-          );
-
-          // Registra os dados do aparelho em segundo plano.
-          const device = getDeviceInfo();
-
-          db.rpc("register_device_info", {
-            p_event_id: eventId,
-            p_full_name: name,
-            p_device_label: device.device,
-            p_platform: device.platform,
-            p_browser: device.browser,
-            p_user_agent: device.userAgent
-          }).then(({ error }) => {
-            if (error) {
-              console.error("Erro ao registrar dispositivo:", error);
-            }
-          });
-
-          $("attendanceForm").reset();
-
-          $("locationStatus").textContent =
-            "Sua localização será solicitada ao confirmar.";
-
-        } catch (err) {
-          console.error(err);
-          message("participantMessage", "Ocorreu um erro inesperado. Tente novamente.", "error");
-        } finally {
-          button.disabled = false;
-          button.textContent = "Obter localização e registrar presença";
-        }
-      },
-
-      err => {
-        button.disabled = false;
-        button.textContent = "Obter localização e registrar presença";
-
-        const msg = err.code === 1
-          ? "Você precisa permitir o acesso à localização para registrar presença."
-          : "Não foi possível obter sua localização. Verifique o GPS e tente novamente.";
-
-        $("locationStatus").textContent = "Localização não obtida.";
-        message("participantMessage", msg, "error");
-      },
-
+      resolve,
+      reject,
       {
         enableHighAccuracy: true,
         timeout: 20000,
         maximumAge: 0
       }
     );
+  });
+}
+
+function friendlyGeoError(error) {
+  if (error.code === 1) {
+    return "Autorize o acesso à localização do celular para registrar presença.";
+  }
+
+  if (error.code === 2) {
+    return "Não foi possível obter sua localização. Verifique o GPS.";
+  }
+
+  if (error.code === 3) {
+    return "A localização demorou demais. Tente novamente.";
+  }
+
+  return (
+    error.message ||
+    "Erro ao obter localização."
+  );
+}
+
+/* REGISTRO DE PRESENÇA */
+
+const form = $("attendanceForm");
+
+if (form) {
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+
+    const name =
+      $("fullName")?.value.trim() ||
+      $("full_name")?.value.trim() ||
+      $("name")?.value.trim() ||
+      "";
+
+    const cpf = onlyDigits(
+      $("cpf")?.value
+    );
+
+    if (name.length < 3) {
+      showMessage(
+        "Informe seu nome completo.",
+        "error"
+      );
+
+      return;
+    }
+
+    if (!validCPF(cpf)) {
+      showMessage(
+        "Informe um CPF válido.",
+        "error"
+      );
+
+      return;
+    }
+
+    const submit = form.querySelector(
+      '[type="submit"]'
+    );
+
+    if (submit) {
+      submit.disabled = true;
+    }
+
+    try {
+      const ev = await loadPublicEvents();
+
+      if (!ev) return;
+
+      showMessage(
+        "Obtendo localização do dispositivo..."
+      );
+
+      const position = await getPosition();
+
+      const accuracy = Number(
+        position.coords.accuracy
+      );
+
+      if (
+        !Number.isFinite(accuracy) ||
+        accuracy > 250
+      ) {
+        showMessage(
+          `A precisão da localização está baixa (${Math.round(accuracy)} m). Tente novamente em local aberto.`,
+          "error"
+        );
+
+        return;
+      }
+
+      /* IDENTIFICADOR DO APARELHO */
+
+      const deviceId = getDeviceId();
+
+      /* REGISTRO NO SUPABASE */
+
+      const { data, error } = await db.rpc(
+        "register_attendance",
+        {
+          p_event_id: ev.id,
+          p_full_name: name,
+          p_cpf: cpf,
+          p_latitude: position.coords.latitude,
+          p_longitude: position.coords.longitude,
+          p_accuracy_m: accuracy,
+          p_device_id: deviceId
+        }
+      );
+
+      if (error) {
+        showMessage(
+          "Não foi possível registrar: " +
+            error.message,
+          "error"
+        );
+
+        return;
+      }
+
+      if (!data?.ok) {
+        showMessage(
+          data?.message ||
+            "Registro não autorizado.",
+          "error"
+        );
+
+        return;
+      }
+
+      showMessage(
+        data.message ||
+          `Presença registrada com sucesso! (${data.period || ""})`,
+        "success"
+      );
+
+      /* REGISTRAR INFORMAÇÕES DO APARELHO */
+
+      registerDeviceInfo(ev.id);
+
+      form.reset();
+
+    } catch (error) {
+      console.error(error);
+
+      showMessage(
+        friendlyGeoError(error),
+        "error"
+      );
+
+    } finally {
+      if (submit) {
+        submit.disabled = false;
+      }
+    }
   });
 }
 
